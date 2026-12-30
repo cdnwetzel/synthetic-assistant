@@ -82,7 +82,14 @@ path could race a writer mid-flight. Final fix in `8b9d038`: single-write
 key publication under O_EXCL, readers validate the full 64-hex shape with
 retry, corrupt files are unlinked once and recreated loudly. Verified with
 a live 4-process probe: one key agreed, 240 rows, contiguous seqs, chain
-valid. Both scoped reviews' findings are now closed.
+valid.
+
+Postscript: CI then caught what ten local runs did not (`de3b213`) — a
+reader opening the key file between create and write could see an empty
+file, classify it corrupt, and unlink it under the writer. Fixed with a
+grace period before corrupt-recovery and TOCTOU-tolerant reads; the
+concurrent-resolution test now repeats 5x. Both scoped reviews' findings
+are closed, and CI is green on the final state.
 
 ## Process receipt
 
