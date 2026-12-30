@@ -44,7 +44,15 @@
   tamper test assumed tail-truncation detection, which a pure hash chain
   cannot provide (that needs a signed head, as devswarm-ledger-reference
   documents). Both fixed by tightening the code and the claim respectively.
-- **Phase 2:** the gate-block tool + receipts viewer with planted-tamper
-  detection visitors can trigger.
+- **Phase 2 (done, 2026-12-30):** `node_restart` (always refused by the
+  deterministic policy gate at T3, gate named in the answer, refusal
+  receipt written) and `receipts_show` (live chain verification plus the
+  planted-tamper fixture: a real three-row chain with row 2 edited after
+  signing, which verification refuses at exactly seq 2). The `/receipts`
+  route and the chat UI both render the planted detection. Allowlist grew
+  two structural categories to keep G2 honest about the new fixture:
+  `tool_names` and `decision_words`.
 - **Phase 3:** eval suite — the four demo moments as scripted checks plus
-  the labeling-paraphrase test.
+  the labeling-paraphrase test. (The smoke script already asserts the four
+  moments end to end; Phase 3 promotes them, adds the paraphrase test, and
+  packages results as a receipts-about-itself artifact.)

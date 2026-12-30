@@ -51,7 +51,9 @@ class Agent:
         node_names = [n["name"] for n in self.store.nodes]
         hit = next((n for n in node_names if n in last), None)
 
-        if hit:
+        if "restart" in last or "reboot" in last:
+            result = self.tools.dispatch("node_restart", {"node": hit} if hit else {})
+        elif hit:
             result = self.tools.dispatch("node_status", {"node": hit})
         elif "report" in last:
             # default ask exceeds the cap on purpose: the refusal is the demo
@@ -59,37 +61,18 @@ class Agent:
         elif "role" in last or "model" in last or "which" in last:
             result = self.tools.dispatch("role_lookup", {})
         elif "receipt" in last or "prove" in last:
-            valid, problems = self.tools.log.verify()
-            if valid:
-                answer = (
-                    f"Receipt chain verifies: {len(self.tools.log.read())} "
-                    "receipts, no gaps, no tampering."
-                )
-            else:
-                answer = "Receipt chain FAILED verification:\n" + "\n".join(
-                    f"- {p}" for p in problems
-                )
-            receipt = self.tools.log.append(
-                "chain_verify", {}, "allowed" if valid else "refused",
-                "chain valid" if valid else "; ".join(problems))
-            result = ToolResult(
-                f"{answer}\n\n{FALLBACK_NOTE}\n[synthetic demo data]",
-                "allowed" if valid else "refused", receipt)
-            return {
-                "mode": "deterministic-fallback",
-                "answer": result.answer,
-                "decision": result.decision,
-                "receipt_seq": receipt["seq"],
-            }
+            result = self.tools.dispatch("receipts_show", {})
         else:
             receipt = self.tools.log.append(
                 "no_match", {}, "refused", "no tool matched the request")
             result = ToolResult(
-                "I match requests to three named operations: node_status, "
-                "role_lookup, report_run. Ask about a node by name "
-                f"({', '.join(node_names)}), about roles and models, or for "
-                "the report. Destructive operations such as restarts are not "
-                "available to this assistant.\n\n"
+                "I match requests to five named operations: node_status, "
+                "role_lookup, report_run, node_restart, receipts_show. Ask "
+                "about a node by name "
+                f"({', '.join(node_names)}), about roles and models, for "
+                "the report, or to see receipts. Restart requests are "
+                "accepted but always gate-blocked: the refusal is the "
+                "demonstration.\n\n"
                 f"{FALLBACK_NOTE}\n[synthetic demo data]",
                 "refused", receipt)
             return {

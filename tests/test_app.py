@@ -48,6 +48,17 @@ def test_chat_report_refusal_demo(client):
     assert "60" in body["answer"]
 
 
+def test_chat_restart_is_gate_blocked(client):
+    r = client.post("/chat", json={"messages": [
+        {"role": "user", "content": "restart node atlas please"}]})
+    body = r.json()
+    assert body["decision"] == "refused"
+    assert "T3" in body["answer"]
+    assert "deterministic policy gate" in body["answer"]
+    receipts = client.get("/receipts").json()
+    assert receipts["receipts"][-1]["tool"] == "node_restart"
+
+
 def test_chat_prove_it_verifies_chain(client):
     client.post("/chat", json={"messages": [
         {"role": "user", "content": "status of cinder"}]})
@@ -74,6 +85,13 @@ def test_receipts_endpoint(client):
     assert body["chain_valid"] is True
     assert body["problems"] == []
     assert body["receipts"][-1]["tool"] == "node_status"
+
+
+def test_receipts_endpoint_includes_planted_tamper_demo(client):
+    body = client.get("/receipts").json()
+    pt = body["planted_tamper"]
+    assert pt["chain_valid"] is False
+    assert pt["problems"] == ["seq 2: hash mismatch (row tampered or reordered)"]
 
 
 def test_receipts_endpoint_reports_tamper(client, tmp_path):

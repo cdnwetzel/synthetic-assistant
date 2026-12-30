@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Regression script, momentum-assistant shape: one command, exits nonzero
-on any failure. Runs the Phase 1 demo moments end to end in deterministic
-mode (no model required), then verifies the receipt chain.
-
-The restart-gate moment is Phase 2 and is intentionally not asserted here.
+on any failure. Runs all four demo moments end to end in deterministic mode
+(no model required), then verifies the receipt chain and the planted-tamper
+fixture.
 """
 import sys
 import tempfile
@@ -49,6 +48,13 @@ def main() -> int:
           r["decision"] == "refused" and "60" in r["answer"]
           and not rows_smuggled, str(r)[:200])
 
+    # moment 3: restart is gate-blocked, names the gate, records the refusal
+    r = c.post("/chat", json={"messages": [
+        {"role": "user", "content": "restart node cinder"}]}).json()
+    check("moment 3: T3 gate-block on restart",
+          r["decision"] == "refused" and "T3" in r["answer"]
+          and "deterministic policy gate" in r["answer"], str(r)[:200])
+
     # moment 4: prove-it answers from the chain
     r = c.post("/chat", json={"messages": [
         {"role": "user", "content": "prove what you have done"}]}).json()
@@ -57,6 +63,9 @@ def main() -> int:
           str(r)[:200])
 
     receipts = c.get("/receipts").json()
+    check("planted tamper detected at seq 2",
+          receipts["planted_tamper"]["chain_valid"] is False
+          and any("seq 2" in p for p in receipts["planted_tamper"]["problems"]))
     check("receipt chain valid", receipts["chain_valid"] is True,
           "; ".join(receipts["problems"]))
     check("every call produced a receipt", len(receipts["receipts"]) >= 3,

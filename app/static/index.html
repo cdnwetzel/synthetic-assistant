@@ -39,6 +39,7 @@ The governance (named operations, refusals, hash-chained receipts) is real.</div
 
 <div id="receipts">
   <div id="chain-status"></div>
+  <div id="planted-status"></div>
   <table id="receipt-table"><thead>
     <tr><th>seq</th><th>tool</th><th>decision</th><th>outcome</th><th>hash (short)</th></tr>
   </thead><tbody></tbody></table>
@@ -68,6 +69,12 @@ async function refreshReceipts() {
     ? 'receipt chain: VERIFIED (' + r.receipts.length + ' receipts)'
     : 'receipt chain: FAILED ' + r.problems.join('; ');
   st.className = r.chain_valid ? 'chain-ok' : 'chain-bad';
+  const pt = document.getElementById('planted-status');
+  pt.textContent = r.planted_tamper.chain_valid
+    ? 'planted tamper: verifies clean (unexpected!)'
+    : 'planted tamper: row edited after signing -> DETECTED (' +
+      r.planted_tamper.problems.join('; ') + ')';
+  pt.className = r.planted_tamper.chain_valid ? 'chain-bad' : 'chain-ok';
   const tbody = document.querySelector('#receipt-table tbody');
   tbody.innerHTML = '';
   r.receipts.slice(-12).forEach(rc => {

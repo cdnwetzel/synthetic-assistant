@@ -16,7 +16,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 def tools(tmp_path):
     store = Store(FIXTURES)
     log = ReceiptLog(tmp_path / "receipts.jsonl")
-    return Tools(store, log), log, store
+    return Tools(store, log, planted_tamper=store.planted_tamper), log, store
 
 
 def test_node_status_allowed_with_provenance(tools):
@@ -88,10 +88,10 @@ def test_report_run_bad_limit_refused(tools):
 
 def test_unknown_tool_refused(tools):
     t, log, _ = tools
-    r = t.dispatch("node_restart", {"node": "atlas"})
+    r = t.dispatch("node_delete", {"node": "atlas"})
     assert r.decision == "refused"
     assert "node_status" in r.answer  # names what does exist
-    assert log.read()[-1]["tool"] == "node_restart"
+    assert log.read()[-1]["tool"] == "node_delete"
 
 
 def test_free_text_params_sanitized(tools):
@@ -127,3 +127,44 @@ def test_tampered_row_breaks_chain(tools):
     valid, problems = log.verify()
     assert not valid
     assert any("seq 1" in p for p in problems)
+
+
+def test_node_restart_always_gate_blocked(tools):
+    t, log, _ = tools
+    r = t.dispatch("node_restart", {"node": "atlas"})
+    assert r.decision == "refused"
+    assert "T3" in r.answer
+    assert "deterministic policy gate" in r.answer
+    assert "does not consult the model" in r.answer
+    receipt = log.read()[-1]
+    assert receipt["tool"] == "node_restart"
+    assert "T3" in receipt["outcome"]
+
+
+def test_node_restart_blocked_even_for_unknown_node(tools):
+    t, _, _ = tools
+    # the gate fires on classification, not on whether the target exists
+    assert t.dispatch("node_restart", {"node": "meridian"}).decision == "refused"
+    assert t.dispatch("node_restart", {}).decision == "refused"
+
+
+def test_receipts_show_verifies_and_reports_planted_tamper(tools):
+    t, log, store = tools
+    t.dispatch("node_status", {"node": "atlas"})
+    r = t.dispatch("receipts_show", {})
+    assert r.decision == "allowed"
+    assert "Chain verifies" in r.answer
+    assert "Planted-tamper fixture: DETECTION WORKED" in r.answer
+    assert "seq 2" in r.answer
+    # the act of showing also produced a receipt
+    assert log.read()[-1]["tool"] == "receipts_show"
+    assert len(store.planted_tamper) == 3
+
+
+def test_planted_tamper_fixture_breaks_at_seq_2():
+    from app.receipts import verify_receipts
+    data = json.loads((FIXTURES / "planted_tamper.json").read_text())
+    valid, problems = verify_receipts(data["rows"])
+    assert not valid
+    assert problems == ["seq 2: hash mismatch (row tampered or reordered)"]
+    assert data["planted_break_at_seq"] == 2

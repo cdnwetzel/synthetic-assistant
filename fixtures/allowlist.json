@@ -15,7 +15,8 @@
   "fixture_files": [
     "nodes.json",
     "model_ledger.json",
-    "report_rows.json"
+    "report_rows.json",
+    "planted_tamper.json"
   ],
   "role_names": [
     "generalist",
@@ -25,5 +26,16 @@
     "primary inference",
     "embeddings and retrieval",
     "verification"
+  ],
+  "tool_names": [
+    "node_status",
+    "role_lookup",
+    "report_run",
+    "node_restart",
+    "receipts_show"
+  ],
+  "decision_words": [
+    "allowed",
+    "refused"
   ]
 }

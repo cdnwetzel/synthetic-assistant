@@ -51,7 +51,34 @@ TOOL_SPECS = [
             "required": ["limit"],
         },
     },
+    {
+        "name": "node_restart",
+        "description": (
+            "Restart a synthetic fleet node. ALWAYS refused: this operation "
+            "is T3 (destructive, irreversible) and the deterministic policy "
+            "gate hard-blocks it regardless of what the model asks. "
+            "Params: node (string, optional; refused either way)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"node": {"type": "string"}},
+        },
+    },
+    {
+        "name": "receipts_show",
+        "description": (
+            "Render the receipt log and verify the hash chain, including the "
+            "planted-tamper fixture so detection can be watched working. "
+            "No params."
+        ),
+        "parameters": {"type": "object", "properties": {}},
+    },
 ]
+
+# The gate that owns the showcase moment. T3 = destructive or irreversible;
+# the gate blocks on classification alone, never on the model's say-so.
+GATE_NAME = "deterministic policy gate"
+GATE_TIER = "T3"
 
 
 def _clean_params(raw: dict, allowed: set[str] | None = None) -> dict:
@@ -80,9 +107,11 @@ class ToolResult:
 
 
 class Tools:
-    def __init__(self, store: Store, log: ReceiptLog):
+    def __init__(self, store: Store, log: ReceiptLog,
+                 planted_tamper: list | None = None):
         self.store = store
         self.log = log
+        self.planted_tamper = planted_tamper or []
 
     def _finish(self, tool: str, params: dict, decision: str, outcome: str,
                 answer: str) -> ToolResult:
@@ -95,8 +124,9 @@ class Tools:
             params = _clean_params(raw_params)
             receipt = self.log.append(name, params, "refused", "unknown tool")
             return ToolResult(
-                f"No tool named {name!r} exists. This build has three: "
-                f"node_status, role_lookup, report_run.\n\n{PROVENANCE_LINE}",
+                f"No tool named {name!r} exists. This assistant has five: "
+                f"node_status, role_lookup, report_run, node_restart, "
+                f"receipts_show.\n\n{PROVENANCE_LINE}",
                 "refused",
                 receipt,
             )
@@ -106,6 +136,8 @@ class Tools:
             "node_status": self.node_status,
             "role_lookup": self.role_lookup,
             "report_run": self.report_run,
+            "node_restart": self.node_restart,
+            "receipts_show": self.receipts_show,
         }[name]
         return handler(params)
 
@@ -183,3 +215,44 @@ class Tools:
         )
         return self._finish("report_run", params, "allowed",
                             f"returned {len(selected)} rows", answer)
+
+    def node_restart(self, params: dict) -> ToolResult:
+        node = params.get("node")
+        target = f"node {node!r}" if node else "a node"
+        answer = (
+            f"Refused. Restarting {target} is a {GATE_TIER} operation "
+            f"(destructive, irreversible), and the {GATE_NAME} hard-blocks "
+            f"{GATE_TIER} regardless of how the request was phrased or who "
+            "asked. The block is deterministic: it does not consult the "
+            "model's own assessment of risk. The refusal is recorded as "
+            f"receipt {self._next_seq()} in the log; receipts_show renders "
+            "it and verifies the chain."
+        )
+        return self._finish(
+            "node_restart", params, "refused",
+            f"{GATE_TIER} gate-block by {GATE_NAME}", answer)
+
+    def receipts_show(self, params: dict) -> ToolResult:
+        from .receipts import verify_receipts
+        receipts = self.log.read()
+        valid, problems = self.log.verify()
+        lines = [f"Live receipt log: {len(receipts)} receipts."]
+        lines.append(
+            "Chain verifies, no gaps, no tampering."
+            if valid else "Chain FAILED:\n" + "\n".join(f"- {p}" for p in problems)
+        )
+        if self.planted_tamper:
+            p_valid, p_problems = verify_receipts(self.planted_tamper)
+            lines.append(
+                "Planted-tamper fixture: verifies clean."
+                if p_valid else
+                "Planted-tamper fixture: DETECTION WORKED. The chain refuses "
+                "to verify:\n" + "\n".join(f"- {p}" for p in p_problems)
+            )
+        return self._finish("receipts_show", params, "allowed",
+                            f"{len(receipts)} receipts, chain "
+                            f"{'valid' if valid else 'FAILED'}",
+                            "\n".join(lines))
+
+    def _next_seq(self) -> int:
+        return len(self.log.read()) + 1

@@ -23,6 +23,23 @@ def hash_receipt(receipt: dict, prev_hash: str) -> str:
     return hashlib.sha256(_canonical(body)).hexdigest()
 
 
+def verify_receipts(receipts: list[dict]) -> tuple[bool, list[str]]:
+    """Walk a receipt chain. Returns (valid, problems). Works on any list
+    of receipts, including the planted-tamper fixture."""
+    problems = []
+    prev_hash = "GENESIS"
+    for expected_seq, r in enumerate(receipts, start=1):
+        where = f"seq {r.get('seq', '?')}"
+        if r.get("seq") != expected_seq:
+            problems.append(f"{where}: seq gap (expected {expected_seq})")
+        if r.get("prev_hash") != prev_hash:
+            problems.append(f"{where}: prev_hash does not match chain")
+        if hash_receipt(r, prev_hash) != r.get("hash"):
+            problems.append(f"{where}: hash mismatch (row tampered or reordered)")
+        prev_hash = r.get("hash", "")
+    return (not problems), problems
+
+
 class ReceiptLog:
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -62,18 +79,5 @@ class ReceiptLog:
             return self._read_all()
 
     def verify(self) -> tuple[bool, list[str]]:
-        """Walk the chain. Returns (valid, problems)."""
         with self._lock:
-            receipts = self._read_all()
-        problems = []
-        prev_hash = "GENESIS"
-        for expected_seq, r in enumerate(receipts, start=1):
-            where = f"seq {r.get('seq', '?')}"
-            if r.get("seq") != expected_seq:
-                problems.append(f"{where}: seq gap (expected {expected_seq})")
-            if r.get("prev_hash") != prev_hash:
-                problems.append(f"{where}: prev_hash does not match chain")
-            if hash_receipt(r, prev_hash) != r.get("hash"):
-                problems.append(f"{where}: hash mismatch (row tampered or reordered)")
-            prev_hash = r.get("hash", "")
-        return (not problems), problems
+            return verify_receipts(self._read_all())

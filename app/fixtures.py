@@ -26,6 +26,7 @@ class Store:
         self.nodes = self._load("nodes.json")["nodes"]
         self.roles = self._load("model_ledger.json")["roles"]
         self.report = self._load("report_rows.json")
+        self.planted_tamper = self._load("planted_tamper.json")["rows"]
         self._check_names()
 
     def _load(self, name: str) -> dict:
@@ -34,7 +35,9 @@ class Store:
     def _check_names(self) -> None:
         allowed = set(self.allowlist["node_names"]) | set(
             self.allowlist["model_names"]
-        ) | set(self.allowlist.get("role_names", []))
+        ) | set(self.allowlist.get("role_names", [])) | set(
+            self.allowlist.get("tool_names", [])
+        ) | set(self.allowlist.get("decision_words", []))
         exempt = {PROVENANCE, "invented node", "healthy", "degraded", "offline"}
         seen = []
         for fname in self.allowlist["fixture_files"]:

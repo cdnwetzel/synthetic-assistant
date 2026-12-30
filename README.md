@@ -9,10 +9,10 @@ checked-in synthetic fixtures. Every answer carries provenance, every tool call
 emits a hash-chained receipt, and refusals are recorded with the same care as
 allowances.
 
-> **Status (2026-12-30):** personal/demo (tier 1). Phase 1 done: read tools,
-> receipt log, chat UI, local-only model wiring with a deterministic fallback
-> that needs no model. Phase 2 (the gate-block tool + receipts viewer with
-> planted tamper) is next; see `docs/DESIGN.md`.
+> **Status (2026-12-30):** personal/demo (tier 1). Phases 1 and 2 done: all
+> five tools, the receipt log with planted-tamper detection, chat UI,
+> local-only model wiring with a deterministic fallback that needs no model.
+> Phase 3 (the eval suite) is next; see `docs/DESIGN.md`.
 
 ## Why synthetic
 
@@ -59,8 +59,8 @@ amending `docs/DESIGN.md`.
 | `node_status` | named-operations lookup, provenance attached | shipped |
 | `role_lookup` | records carry reasons, never bare values | shipped |
 | `report_run` | row-cap refusal with the count, never truncation | shipped |
-| `node_restart` | always gate-blocked; the showcase moment | Phase 2 |
-| `receipts_show` | in-page chain verification, planted tamper | Phase 2 |
+| `node_restart` | always gate-blocked; the showcase moment | shipped |
+| `receipts_show` | in-page chain verification, planted tamper | shipped |
 
 ## Layout
 
