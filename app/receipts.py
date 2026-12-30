@@ -58,20 +58,17 @@ def resolve_chain_key(log_path: Path) -> str:
         return env
     key_path = log_path.with_suffix(log_path.suffix + ".key")
     unlinked_corrupt = False
-    for _ in range(200):
-        if key_path.exists():
-            key = key_path.read_text(encoding="utf-8").strip()
-            if KEY_SHAPE.fullmatch(key):
-                return key
-            if not unlinked_corrupt:
-                try:
-                    os.unlink(key_path)
-                except FileNotFoundError:
-                    pass
-                unlinked_corrupt = True
-                continue
-            time.sleep(0.05)
-        else:
+    bad_since = None
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        try:
+            exists = key_path.exists()
+            key = key_path.read_text(encoding="utf-8").strip() if exists else ""
+        except FileNotFoundError:
+            continue  # a recoverer unlinked between our check and read
+        if exists and KEY_SHAPE.fullmatch(key):
+            return key
+        if not exists:
             key = secrets.token_hex(32)
             try:
                 fd = os.open(key_path,
@@ -83,6 +80,22 @@ def resolve_chain_key(log_path: Path) -> str:
             finally:
                 os.close(fd)
             return key
+        # The file exists but does not hold a complete key. This can be a
+        # reader catching a writer between create and the single write, so
+        # grace-period before treating it as corrupt: only after sustained
+        # invalidity do we unlink once and recreate, which fails
+        # verification of pre-existing rows loudly rather than pretending
+        # continuity.
+        now = time.monotonic()
+        bad_since = bad_since or now
+        if now - bad_since > 2.0 and not unlinked_corrupt:
+            try:
+                os.unlink(key_path)
+            except FileNotFoundError:
+                pass
+            unlinked_corrupt = True
+            bad_since = None
+        time.sleep(0.05)
     raise RuntimeError(f"could not establish a chain key at {key_path}")
 
 

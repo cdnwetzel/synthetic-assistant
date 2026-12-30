@@ -258,27 +258,31 @@ def test_key_resolution_recovers_from_corrupt_content(tmp_path):
 
 def test_concurrent_key_resolution_agrees(tmp_path):
     """Eight threads resolving at once must all get the same 64-hex key,
-    with no empty key adopted and no exception escaping."""
+    with no empty key adopted and no exception escaping. Repeated: this
+    raced in CI before the grace-period fix."""
     import re
     import threading
     from app.receipts import resolve_chain_key
     log_path = tmp_path / "r.jsonl"
     log_path.touch()
-    results, errors = [], []
+    for _ in range(5):
+        key_path = log_path.with_suffix(".jsonl.key")
+        key_path.unlink(missing_ok=True)
+        results, errors = [], []
 
-    def resolve():
-        try:
-            results.append(resolve_chain_key(log_path))
-        except Exception as e:  # noqa: BLE001
-            errors.append(e)
+        def resolve():
+            try:
+                results.append(resolve_chain_key(log_path))
+            except Exception as e:  # noqa: BLE001
+                errors.append(e)
 
-    ts = [threading.Thread(target=resolve) for _ in range(8)]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
-    assert not errors, errors
-    assert len(results) == 8
-    assert len(set(results)) == 1
-    assert re.fullmatch(r"[0-9a-f]{64}", results[0])
+        ts = [threading.Thread(target=resolve) for _ in range(8)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        assert not errors, errors
+        assert len(results) == 8
+        assert len(set(results)) == 1
+        assert re.fullmatch(r"[0-9a-f]{64}", results[0])
 
 
 def test_key_file_permissions(tmp_path):
