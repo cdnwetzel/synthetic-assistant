@@ -16,7 +16,8 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 def tools(tmp_path):
     store = Store(FIXTURES)
     log = ReceiptLog(tmp_path / "receipts.jsonl")
-    return Tools(store, log, planted_tamper=store.planted_tamper), log, store
+    return Tools(store, log, planted_tamper=store.planted_tamper,
+                 planted_key=store.planted_tamper_key), log, store
 
 
 def test_node_status_allowed_with_provenance(tools):
@@ -164,7 +165,61 @@ def test_receipts_show_verifies_and_reports_planted_tamper(tools):
 def test_planted_tamper_fixture_breaks_at_seq_2():
     from app.receipts import verify_receipts
     data = json.loads((FIXTURES / "planted_tamper.json").read_text())
-    valid, problems = verify_receipts(data["rows"])
+    valid, problems = verify_receipts(data["rows"], data["demo_key"])
     assert not valid
-    assert problems == ["seq 2: hash mismatch (row tampered or reordered)"]
+    assert problems == [
+        "seq 2: tag mismatch (row tampered, reordered, or re-keyed without "
+        "the chain key)"]
     assert data["planted_break_at_seq"] == 2
+    # the untampered prefix verifies only under the right key
+    prefix_ok, _ = verify_receipts(data["rows"][:1], data["demo_key"])
+    assert prefix_ok
+    prefix_ok, _ = verify_receipts(data["rows"][:1], "some other key")
+    assert not prefix_ok
+
+
+def test_rewrite_with_rehash_is_detected_without_the_key(tmp_path):
+    """The attack the unkeyed chain could not catch: edit a row, recompute
+    every tag after it. Without the key, verification still fails."""
+    from app.receipts import ReceiptLog, tag_receipt, verify_receipts
+    log = ReceiptLog(tmp_path / "r.jsonl", key="real-key")
+    log.append("node_status", {"node": "atlas"}, "allowed", "atlas healthy")
+    log.append("node_restart", {"node": "atlas"}, "refused", "T3 gate-block")
+
+    rows = log.read()
+    # attacker edits the refusal into an allowance and recomputes the tail
+    rows[1]["decision"] = "allowed"
+    rows[1]["outcome"] = "restarted atlas"
+    prev = "GENESIS"
+    for r in rows:
+        r["prev_hash"] = prev
+        r["hash"] = tag_receipt(r, prev, "attacker-guessed-key")
+        prev = r["hash"]
+    valid, problems = verify_receipts(rows, "real-key")
+    assert not valid
+    assert any("tag mismatch" in p for p in problems)
+
+
+def test_concurrent_writers_keep_chain_valid(tmp_path):
+    """Two ReceiptLog instances (separate locks, as with two workers)
+    appending interleaved must not fork the chain."""
+    import threading
+    from app.receipts import ReceiptLog
+    a = ReceiptLog(tmp_path / "r.jsonl", key="k")
+    b = ReceiptLog(tmp_path / "r.jsonl", key="k")
+
+    def churn(log, tool):
+        for _ in range(20):
+            log.append(tool, {}, "allowed", "x")
+
+    ts = [threading.Thread(target=churn, args=(a, "from-a")),
+          threading.Thread(target=churn, args=(b, "from-b"))]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+
+    valid, problems = a.verify()
+    assert valid, problems
+    receipts = a.read()
+    assert len(receipts) == 40
+    assert len({r["seq"] for r in receipts}) == 40
+    assert [r["seq"] for r in receipts] == list(range(1, 41))

@@ -37,15 +37,16 @@ This document is the evidence trail: finding, reviewer(s), disposition.
 
 ## Not fixed, documented instead
 
-- **Rewrite-with-rehash is undetectable.** An unkeyed SHA-256 chain cannot
-  detect an editor who recomputes hashes from row i onward; tail truncation
-  was already documented as undetectable. A keyed chain (HMAC) or signed
-  heads (GPG, as devswarm-ledger-reference uses) is the documented next
-  step. DESIGN.md now states this scope plainly rather than implying the
-  chain catches every edit.
-- **Multi-worker receipt appends can fork the chain.** The lock is
-  per-process; run one uvicorn worker, or move the log behind a single
-  writer. Noted in DESIGN.md.
+(none remaining from the original list; both items were closed by the keyed
+chain and inter-process locking, see below. The remaining limits are
+custody-boundaries, stated in DESIGN.md invariant 3, not silent gaps.)
+
+## Closed after the initial triage (same-day follow-up commit)
+
+| Finding | Reviewers | Fix |
+| --- | --- | --- |
+| Rewrite-with-rehash undetectable by an unkeyed chain | agy, Grok, Claude, Codex | HMAC-SHA256 keyed chain (`tag_receipt`); key from `SYNTHETIC_ASSISTANT_CHAIN_KEY` or a generated `receipts.jsonl.key` (0600) beside the log; regression test replays the attack (edit + recompute tail with a guessed key) and is detected. Custody boundary, stated in DESIGN.md: an attacker who can modify both the log and its key can re-key; production keys belong outside the log's write zone. |
+| Per-process lock: concurrent workers could fork the chain | agy, Claude, Codex | `flock` on the log file around append and verify (POSIX; thread lock retained). Multi-instance regression test: two `ReceiptLog` objects, interleaved appends, chain stays valid with unique seqs. Limit: local filesystems only, single host; network filesystems still want a single writer. |
 - **Model prose can still misstate tool outcomes** (e.g. claim a restart
   succeeded after a refusal). The receipts are the correction mechanism;
   the UI links every answer to its receipts. Fully closing this means

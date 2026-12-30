@@ -1,5 +1,6 @@
 {
-  "description": "A real receipt chain with row 2 edited after signing. Verification must fail at exactly seq 2. This is the watch-detection-work fixture for receipts_show.",
+  "description": "A real receipt chain with row 2 edited after tagging, keyed with the public demo key below. Verification must fail at exactly seq 2. This is the watch-detection-work fixture for receipts_show.",
+  "demo_key": "invented demo key for the planted fixture, not a secret",
   "planted_break_at_seq": 2,
   "rows": [
     {
@@ -12,7 +13,7 @@
       "decision": "allowed",
       "outcome": "node atlas status healthy",
       "prev_hash": "GENESIS",
-      "hash": "1a0c9c2b77a722967e10d3b6e9609bda41eed3423f7f98acb11848a4e62213c7"
+      "hash": "2dfb7d9e11c22f3b0207f1d58b1cc89350377b281340607bd9ddbc8170fb05f5"
     },
     {
       "seq": 2,
@@ -23,8 +24,8 @@
       },
       "decision": "allowed",
       "outcome": "node birch status healthy (edited after the fact)",
-      "prev_hash": "1a0c9c2b77a722967e10d3b6e9609bda41eed3423f7f98acb11848a4e62213c7",
-      "hash": "239fc47459acb9d347762d7e66d40d5ced739ce63e5e4c454ab3cb2436e29160"
+      "prev_hash": "2dfb7d9e11c22f3b0207f1d58b1cc89350377b281340607bd9ddbc8170fb05f5",
+      "hash": "4e988eb8d5ec7066c3032668ef2f5db5ea1e086fc90f1813090b756e23f52f9c"
     },
     {
       "seq": 3,
@@ -35,8 +36,8 @@
       },
       "decision": "allowed",
       "outcome": "returned 5 rows",
-      "prev_hash": "239fc47459acb9d347762d7e66d40d5ced739ce63e5e4c454ab3cb2436e29160",
-      "hash": "b1abd2933494cc2769778cce41715cc9bc4fdccbb394b921ecc17917812bcc32"
+      "prev_hash": "4e988eb8d5ec7066c3032668ef2f5db5ea1e086fc90f1813090b756e23f52f9c",
+      "hash": "d883904c6f98baf5808e4d64c39fcfde66a2b0d1b0a9438e035cd194543bf97e"
     }
   ]
 }

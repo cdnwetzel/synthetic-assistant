@@ -19,16 +19,23 @@
    Hiding it is a defect; the Phase 3 eval suite additionally tests that
    the label survives paraphrase attempts.
 3. **Receipts are the product.** Every tool call writes a receipt (tool,
-   validated params, decision, timestamp, chain hash); every turn writes at
-   least one receipt, including a "no governed tool called" receipt when
-   the model answers without calling anything. The reported decision
-   derives from the turn's receipts and any refusal dominates. "Prove it"
-   is always answerable from the UI. Detection scope: in-place edits and
-   reordering are caught at the exact row. Rewrite-with-rehash and tail
-   truncation are NOT detectable by an unkeyed chain; a keyed chain or
-   signed heads (GPG, per devswarm-ledger-reference) is the documented next
-   step. The log lock is per-process: run one uvicorn worker, or accept
-   that concurrent writers can fork the chain.
+   validated params, decision, timestamp, chained HMAC tag); every turn
+   writes at least one receipt, including a "no governed tool called"
+   receipt when the model answers without calling anything. The reported
+   decision derives from the turn's receipts and any refusal dominates.
+   "Prove it" is always answerable from the UI. Detection scope: in-place
+   edits, reordering, and rewrite-with-rehash are caught at the exact row
+   for anyone without the chain key (HMAC-SHA256, the keyed/signed-head
+   doctrine of devswarm-ledger-reference applied at row level). Key
+   custody is the boundary: the default key lives beside the log
+   (`receipts.jsonl.key`, 0600) and detects tampering by anyone without
+   access to that directory; an attacker who can modify both files can
+   re-key the chain, so production deployments supply
+   `SYNTHETIC_ASSISTANT_CHAIN_KEY` from outside the log's write zone.
+   Tail truncation remains detectable only via an external anchor, same as
+   any pure chain. Appends are serialized by a thread lock plus `flock` on
+   the log file: safe across processes on a local filesystem, single host;
+   network filesystems still want a single writer.
 4. **Five tools, forever.** Adding a sixth requires amending this spec,
    and CI guardrail G3 now makes that structural: `TOOL_SPECS`, the
    `HANDLERS` dispatch table, and `allowlist.json`'s `tool_names` must name

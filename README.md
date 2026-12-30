@@ -71,6 +71,12 @@ amending `docs/DESIGN.md`.
 | `node_restart` | always gate-blocked; the showcase moment | shipped |
 | `receipts_show` | in-page chain verification, planted tamper | shipped |
 
+Receipt tags are HMAC-SHA256 keyed (`SYNTHETIC_ASSISTANT_CHAIN_KEY`, or a
+generated `receipts.jsonl.key` beside the log), so rewriting rows and
+recomputing the tail is detected unless the attacker holds the key. The
+planted fixture uses a public demo key, being synthetic evidence of
+detection, not a secret.
+
 ## Layout
 
 | Path | What it is |

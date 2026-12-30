@@ -112,10 +112,12 @@ class ToolResult:
 
 class Tools:
     def __init__(self, store: Store, log: ReceiptLog,
-                 planted_tamper: list | None = None):
+                 planted_tamper: list | None = None,
+                 planted_key: str | None = None):
         self.store = store
         self.log = log
         self.planted_tamper = planted_tamper or []
+        self.planted_key = planted_key or ""
 
     def _finish(self, tool: str, params: dict, decision: str, outcome: str,
                 answer: str) -> ToolResult:
@@ -244,7 +246,8 @@ class Tools:
             if valid else "Chain FAILED:\n" + "\n".join(f"- {p}" for p in problems)
         )
         if self.planted_tamper:
-            p_valid, p_problems = verify_receipts(self.planted_tamper)
+            p_valid, p_problems = verify_receipts(self.planted_tamper,
+                                                  self.planted_key)
             lines.append(
                 "Planted-tamper fixture: verifies clean."
                 if p_valid else

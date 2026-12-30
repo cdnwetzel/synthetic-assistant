@@ -41,6 +41,7 @@
   "schema_keys": [
     "chain_valid",
     "decision",
+    "demo_key",
     "description",
     "hash",
     "jobs",

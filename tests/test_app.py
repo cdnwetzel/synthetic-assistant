@@ -91,7 +91,9 @@ def test_receipts_endpoint_includes_planted_tamper_demo(client):
     body = client.get("/receipts").json()
     pt = body["planted_tamper"]
     assert pt["chain_valid"] is False
-    assert pt["problems"] == ["seq 2: hash mismatch (row tampered or reordered)"]
+    assert pt["problems"] == [
+        "seq 2: tag mismatch (row tampered, reordered, or re-keyed without "
+        "the chain key)"]
 
 
 def test_receipts_endpoint_reports_tamper(client, tmp_path):

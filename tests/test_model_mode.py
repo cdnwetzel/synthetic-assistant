@@ -35,7 +35,8 @@ class StubModel:
 def env(tmp_path):
     store = Store(FIXTURES)
     log = ReceiptLog(tmp_path / "receipts.jsonl")
-    tools = Tools(store, log, planted_tamper=store.planted_tamper)
+    tools = Tools(store, log, planted_tamper=store.planted_tamper,
+                  planted_key=store.planted_tamper_key)
     return store, log, tools
 
 

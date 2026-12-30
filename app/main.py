@@ -28,7 +28,9 @@ def create_app(receipts_path: str | None = None,
         else ModelClient(settings)
     fallback_reason = (FALLBACK_REASON_FORCED if settings.deterministic_only
                        else FALLBACK_REASON_UNREACHABLE)
-    agent = Agent(store, Tools(store, log, planted_tamper=store.planted_tamper),
+    agent = Agent(store, Tools(store, log,
+                               planted_tamper=store.planted_tamper,
+                               planted_key=store.planted_tamper_key),
                   model=model, fallback_reason=fallback_reason)
 
     app = FastAPI(title="synthetic-assistant",
@@ -85,7 +87,8 @@ def create_app(receipts_path: str | None = None,
         log = request.app.state.log
         valid, problems = log.verify()
         planted = request.app.state.store.planted_tamper
-        p_valid, p_problems = verify_receipts(planted)
+        p_valid, p_problems = verify_receipts(
+            planted, request.app.state.store.planted_tamper_key)
         return {
             "receipts": log.read(),
             "chain_valid": valid,

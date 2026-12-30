@@ -26,7 +26,9 @@ class Store:
         self.nodes = self._load("nodes.json")["nodes"]
         self.roles = self._load("model_ledger.json")["roles"]
         self.report = self._load("report_rows.json")
-        self.planted_tamper = self._load("planted_tamper.json")["rows"]
+        planted = self._load("planted_tamper.json")
+        self.planted_tamper = planted["rows"]
+        self.planted_tamper_key = planted["demo_key"]
         self._check_names()
 
     def _load(self, name: str) -> dict:
