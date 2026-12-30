@@ -46,7 +46,7 @@ def test_g1_no_unallowed_ipv4():
 
 def test_g2_fixture_names_from_allowlist():
     allow = json.loads((REPO / "fixtures" / "allowlist.json").read_text())
-    names = set(allow["node_names"]) | set(allow["model_names"])
+    names = set(allow["node_names"]) | set(allow["model_names"]) | set(allow.get("role_names", []))
     for fname in allow["fixture_files"]:
         data = json.loads((REPO / "fixtures" / fname).read_text())
         stack, seen = [data], []

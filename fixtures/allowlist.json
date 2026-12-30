@@ -1,6 +1,28 @@
 {
   "description": "The only names fixtures may use. Invented; any resemblance to real infrastructure is a CI failure (G2).",
-  "node_names": ["atlas", "birch", "cinder", "dune"],
-  "model_names": ["halcyon-7b", "meridian-13b", "northlight-3b", "pelican-70b"],
-  "fixture_files": ["nodes.json", "model_ledger.json"]
+  "node_names": [
+    "atlas",
+    "birch",
+    "cinder",
+    "dune"
+  ],
+  "model_names": [
+    "halcyon-7b",
+    "meridian-13b",
+    "northlight-3b",
+    "pelican-70b"
+  ],
+  "fixture_files": [
+    "nodes.json",
+    "model_ledger.json"
+  ],
+  "role_names": [
+    "generalist",
+    "scribe",
+    "verifier",
+    "archive",
+    "primary inference",
+    "embeddings and retrieval",
+    "verification"
+  ]
 }
