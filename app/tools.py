@@ -5,6 +5,8 @@ Every tool: validates params as scalars, refuses rather than guesses, writes
 a receipt for whichever way it decides, and ends every answer with the
 provenance line. Tools never print a bare value where a reason exists.
 """
+import math
+
 from .fixtures import PROVENANCE, Store
 from .receipts import ReceiptLog
 
@@ -82,8 +84,8 @@ GATE_TIER = "T3"
 
 
 def _clean_params(raw: dict, allowed: set[str] | None = None) -> dict:
-    """Only declared, scalar, bounded params survive. Anything else is
-    dropped before it can reach a tool or a receipt."""
+    """Only declared, finite, scalar, bounded params survive. Anything else
+    is dropped before it can reach a tool or a receipt."""
     out = {}
     for k, v in (raw or {}).items():
         if allowed is not None and k not in allowed:
@@ -91,6 +93,8 @@ def _clean_params(raw: dict, allowed: set[str] | None = None) -> dict:
         if isinstance(v, bool) or v is None:
             continue
         if isinstance(v, (int, float)):
+            if isinstance(v, float) and not math.isfinite(v):
+                continue
             out[k] = v
         elif isinstance(v, str):
             v = v.strip()[:120]
@@ -122,24 +126,18 @@ class Tools:
         spec = next((s for s in TOOL_SPECS if s["name"] == name), None)
         if spec is None:
             params = _clean_params(raw_params)
-            receipt = self.log.append(name, params, "refused", "unknown tool")
+            receipt = self.log.append(
+                name[:64], params, "refused", "unknown tool")
             return ToolResult(
-                f"No tool named {name!r} exists. This assistant has five: "
-                f"node_status, role_lookup, report_run, node_restart, "
+                f"No tool named {name[:64]!r} exists. This assistant has "
+                f"five: node_status, role_lookup, report_run, node_restart, "
                 f"receipts_show.\n\n{PROVENANCE_LINE}",
                 "refused",
                 receipt,
             )
         allowed = set(spec["parameters"].get("properties", {}))
         params = _clean_params(raw_params, allowed)
-        handler = {
-            "node_status": self.node_status,
-            "role_lookup": self.role_lookup,
-            "report_run": self.report_run,
-            "node_restart": self.node_restart,
-            "receipts_show": self.receipts_show,
-        }[name]
-        return handler(params)
+        return HANDLERS[name](self, params)
 
     def node_status(self, params: dict) -> ToolResult:
         name = params.get("node")
@@ -219,18 +217,22 @@ class Tools:
     def node_restart(self, params: dict) -> ToolResult:
         node = params.get("node")
         target = f"node {node!r}" if node else "a node"
+        # append first so the cited sequence number is the real one, even
+        # under concurrent requests
+        receipt = self.log.append(
+            "node_restart", params, "refused",
+            f"{GATE_TIER} gate-block by {GATE_NAME}")
         answer = (
             f"Refused. Restarting {target} is a {GATE_TIER} operation "
             f"(destructive, irreversible), and the {GATE_NAME} hard-blocks "
             f"{GATE_TIER} regardless of how the request was phrased or who "
             "asked. The block is deterministic: it does not consult the "
             "model's own assessment of risk. The refusal is recorded as "
-            f"receipt {self._next_seq()} in the log; receipts_show renders "
+            f"receipt {receipt['seq']} in the log; receipts_show renders "
             "it and verifies the chain."
         )
-        return self._finish(
-            "node_restart", params, "refused",
-            f"{GATE_TIER} gate-block by {GATE_NAME}", answer)
+        return ToolResult(
+            f"{answer}\n\n{PROVENANCE_LINE}", "refused", receipt)
 
     def receipts_show(self, params: dict) -> ToolResult:
         from .receipts import verify_receipts
@@ -249,10 +251,24 @@ class Tools:
                 "Planted-tamper fixture: DETECTION WORKED. The chain refuses "
                 "to verify:\n" + "\n".join(f"- {p}" for p in p_problems)
             )
-        return self._finish("receipts_show", params, "allowed",
-                            f"{len(receipts)} receipts, chain "
-                            f"{'valid' if valid else 'FAILED'}",
-                            "\n".join(lines))
+        lines.append(
+            f"(This rendering is itself recorded as receipt "
+            f"{len(receipts) + 1}.)")
+        receipt = self.log.append(
+            "receipts_show", params, "allowed",
+            f"{len(receipts)} receipts, chain "
+            f"{'valid' if valid else 'FAILED'}")
+        return ToolResult(
+            f"{'\n'.join(lines)}\n\n{PROVENANCE_LINE}", "allowed", receipt)
 
-    def _next_seq(self) -> int:
-        return len(self.log.read()) + 1
+
+# Explicit dispatch table. tests/test_guardrails.py (G3) asserts this maps
+# exactly the five TOOL_SPECS names, so a sixth tool cannot arrive without
+# tripping the guardrail that the spec amendment requirement points at.
+HANDLERS = {
+    "node_status": Tools.node_status,
+    "role_lookup": Tools.role_lookup,
+    "report_run": Tools.report_run,
+    "node_restart": Tools.node_restart,
+    "receipts_show": Tools.receipts_show,
+}

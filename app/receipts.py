@@ -25,7 +25,9 @@ def hash_receipt(receipt: dict, prev_hash: str) -> str:
 
 def verify_receipts(receipts: list[dict]) -> tuple[bool, list[str]]:
     """Walk a receipt chain. Returns (valid, problems). Works on any list
-    of receipts, including the planted-tamper fixture."""
+    of receipts, including the planted-tamper fixture. Rows whose hash was
+    recomputed after an edit (rewrite-with-rehash) verify clean; that is
+    the unsigned-chain limit, documented in DESIGN.md, not a silent gap."""
     problems = []
     prev_hash = "GENESIS"
     for expected_seq, r in enumerate(receipts, start=1):
@@ -40,6 +42,24 @@ def verify_receipts(receipts: list[dict]) -> tuple[bool, list[str]]:
     return (not problems), problems
 
 
+def read_chain_lines(path: Path) -> tuple[list[dict], list[str]]:
+    """Read a JSONL chain, tolerating junk: unparseable lines are returned
+    as problems instead of raising, so tampering surfaces as a detection,
+    not an outage. Drops the malformed tail for anchoring purposes."""
+    receipts, problems = [], []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(),
+                                  start=1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            receipts.append(json.loads(line))
+        except ValueError:
+            problems.append(f"line {lineno}: unparseable row (corrupted "
+                            f"or tampered)")
+    return receipts, problems
+
+
 class ReceiptLog:
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -50,7 +70,7 @@ class ReceiptLog:
 
     def append(self, tool: str, params: dict, decision: str, outcome: str) -> dict:
         with self._lock:
-            receipts = self._read_all()
+            receipts, _ = read_chain_lines(self.path)
             prev_hash = receipts[-1]["hash"] if receipts else "GENESIS"
             receipt = {
                 "seq": len(receipts) + 1,
@@ -67,12 +87,7 @@ class ReceiptLog:
             return receipt
 
     def _read_all(self) -> list[dict]:
-        out = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                out.append(json.loads(line))
-        return out
+        return read_chain_lines(self.path)[0]
 
     def read(self) -> list[dict]:
         with self._lock:
@@ -80,4 +95,6 @@ class ReceiptLog:
 
     def verify(self) -> tuple[bool, list[str]]:
         with self._lock:
-            return verify_receipts(self._read_all())
+            receipts, parse_problems = read_chain_lines(self.path)
+            valid, problems = verify_receipts(receipts)
+            return (valid and not parse_problems), parse_problems + problems

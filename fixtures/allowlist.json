@@ -37,5 +37,32 @@
   "decision_words": [
     "allowed",
     "refused"
+  ],
+  "schema_keys": [
+    "chain_valid",
+    "decision",
+    "description",
+    "hash",
+    "jobs",
+    "limit",
+    "model",
+    "name",
+    "node",
+    "nodes",
+    "note",
+    "outcome",
+    "params",
+    "period",
+    "planted_break_at_seq",
+    "prev_hash",
+    "provenance",
+    "role",
+    "roles",
+    "rows",
+    "seq",
+    "status",
+    "tool",
+    "tokens",
+    "why"
   ]
 }

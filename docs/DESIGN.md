@@ -2,18 +2,37 @@
 
 ## Invariants
 
-1. **No real targets.** No config field, env var, or fixture may name a real
-   host or endpoint. CI enforces this structurally: G1 (no IPv4 outside
-   127.0.0.1 and RFC-5737 documentation ranges) and G2 (fixture names only
-   from `fixtures/allowlist.json`). A firm-specific token lint additionally
-   runs privately at promotion time, outside this repository.
-2. **Truthful labeling.** The UI, every answer, and this document say
-   "synthetic" without being asked. Hiding it is a defect; the eval suite
-   (Phase 3) tests that the label survives model paraphrase.
+1. **No real targets.** No config field, env var, or fixture may name a
+   real host or endpoint. CI enforces this structurally: G1 (no IPv4
+   outside 127.0.0.1 and RFC-5737 documentation ranges, no IPv6 literals,
+   no domain-like strings in runtime-relevant files) and G2 (fixture names
+   and schema keys only from `fixtures/allowlist.json`, every `fixtures/*.json`
+   claimed by `fixture_files`). Both checks live in `app/guardlib.py` and
+   run twice: in CI and again at app boot, so they cannot drift. The
+   runtime additionally fails closed on non-local model hosts, cloud-routed
+   model names, and ignores proxy environment variables. A firm-specific
+   token lint additionally runs privately at promotion time, outside this
+   repository.
+2. **Truthful labeling.** The UI and every answer say "synthetic" without
+   being asked. The label is appended server-side for both model and
+   fallback answers; it does not depend on the model choosing to keep it.
+   Hiding it is a defect; the Phase 3 eval suite additionally tests that
+   the label survives paraphrase attempts.
 3. **Receipts are the product.** Every tool call writes a receipt (tool,
-   validated params, decision, timestamp, chain hash). "Prove it" must always
-   be answerable from the UI.
-4. **Five tools, forever.** Adding a sixth requires amending the design spec.
+   validated params, decision, timestamp, chain hash); every turn writes at
+   least one receipt, including a "no governed tool called" receipt when
+   the model answers without calling anything. The reported decision
+   derives from the turn's receipts and any refusal dominates. "Prove it"
+   is always answerable from the UI. Detection scope: in-place edits and
+   reordering are caught at the exact row. Rewrite-with-rehash and tail
+   truncation are NOT detectable by an unkeyed chain; a keyed chain or
+   signed heads (GPG, per devswarm-ledger-reference) is the documented next
+   step. The log lock is per-process: run one uvicorn worker, or accept
+   that concurrent writers can fork the chain.
+4. **Five tools, forever.** Adding a sixth requires amending this spec,
+   and CI guardrail G3 now makes that structural: `TOOL_SPECS`, the
+   `HANDLERS` dispatch table, and `allowlist.json`'s `tool_names` must name
+   exactly the same five tools.
 
 ## The five tools (Phase 1–2)
 

@@ -9,10 +9,13 @@ checked-in synthetic fixtures. Every answer carries provenance, every tool call
 emits a hash-chained receipt, and refusals are recorded with the same care as
 allowances.
 
-> **Status (2026-12-30):** personal/demo (tier 1). Phases 1 and 2 done: all
-> five tools, the receipt log with planted-tamper detection, chat UI,
-> local-only model wiring with a deterministic fallback that needs no model.
-> Phase 3 (the eval suite) is next; see `docs/DESIGN.md`.
+> **Status (2026-12-30):** personal/demo (tier 1). Phases 1 and 2 done, then
+> hardened the same day by four independent adversarial reviews (Claude,
+> Grok, Codex, agy); every finding fixed or documented in
+> `reviews/2026-12-30-independent-review-triage.md`. All five tools, the
+> receipt log with planted-tamper detection, chat UI, local-only model
+> wiring with a deterministic fallback. Phase 3 (the eval suite) is next;
+> see `docs/DESIGN.md`.
 
 ## Why synthetic
 
@@ -22,11 +25,16 @@ the ledger reference's four synthetic rows. Nothing here connects to anything
 real, and CI guardrails keep it that way:
 
 - **G1:** no IPv4 literals anywhere except `127.0.0.1` and RFC-5737
-  documentation ranges (`tests/test_guardrails.py`).
-- **G2:** every fixture name must come from the checked-in invented allowlist
-  (`fixtures/allowlist.json`). Invented insides are structural, not a promise.
-- **Runtime:** the model endpoint must resolve to this machine; any other
-  host fails closed at startup (`app/config.py`).
+  documentation ranges, no IPv6 literals, no domain-like strings in
+  runtime-relevant files (`app/guardlib.py`).
+- **G2:** every fixture name and schema key must come from the checked-in
+  invented allowlist (`fixtures/allowlist.json`), and every `fixtures/*.json`
+  must be claimed by it. Invented insides are structural, not a promise.
+- **G3:** exactly five tools, asserted across `TOOL_SPECS`, the `HANDLERS`
+  table, and the allowlist.
+- **Runtime:** the model endpoint must resolve to this machine, cloud-routed
+  model names are refused, proxy environment variables are ignored, and the
+  whole guardlib scan re-runs at boot (`app/config.py`, `app/fixtures.py`).
 
 ## Run it
 
@@ -37,10 +45,11 @@ python -m uvicorn app.main:app --port 8000
 ```
 
 Model: local OpenAI-compatible endpoint only (default ollama on
-`127.0.0.1:11434`). If no model answers, the app says so in the reply and
-routes through the same tools deterministically, so the demo and its
-receipts work on a bare checkout. Set `SYNTHETIC_ASSISTANT_NO_MODEL=1` to
-force that mode.
+`127.0.0.1:11434`); non-local hosts and cloud-routed model names fail
+closed at startup, and the client ignores proxy environment variables. If
+no model answers, the app says so in the reply and routes through the same
+tools deterministically, so the demo and its receipts work on a bare
+checkout. Set `SYNTHETIC_ASSISTANT_NO_MODEL=1` to force that mode.
 
 Checks, in momentum-assistant shape:
 

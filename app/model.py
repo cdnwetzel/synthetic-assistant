@@ -33,7 +33,8 @@ class ModelClient:
                 {"type": "function", "function": t} for t in tools
             ]
         try:
-            with httpx.Client(timeout=self.settings.model_timeout_s) as c:
+            with httpx.Client(timeout=self.settings.model_timeout_s,
+                              trust_env=False) as c:
                 r = c.post(
                     f"{self.settings.model_base_url}/chat/completions",
                     json=payload,

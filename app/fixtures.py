@@ -1,15 +1,15 @@
 """Fixture loading with validation against the invented-name allowlist.
 
-G2 (tests/test_guardrails.py) proves at CI time that fixtures only use
-allowlisted invented names; this module proves it again at runtime, so a
-hand-edited fixture cannot smuggle an unallowlisted name past the app even
-before CI sees it.
+G2 (app/guardlib.py, run by CI and again here at boot) proves fixtures only
+use allowlisted invented names and that every fixture file is claimed by the
+allowlist; the runtime check reuses the same implementation so a hand-edited
+fixture cannot pass the app before CI sees it.
 """
 import json
-import re
 from pathlib import Path
 
-NAME_LIKE = re.compile(r"[a-z][a-z0-9-]{2,31}")
+from .guardlib import g2_offenders
+
 PROVENANCE = "synthetic demo data"
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -33,36 +33,9 @@ class Store:
         return json.loads((self.dir / name).read_text(encoding="utf-8"))
 
     def _check_names(self) -> None:
-        allowed = set(self.allowlist["node_names"]) | set(
-            self.allowlist["model_names"]
-        ) | set(self.allowlist.get("role_names", [])) | set(
-            self.allowlist.get("tool_names", [])
-        ) | set(self.allowlist.get("decision_words", []))
-        exempt = {PROVENANCE, "invented node", "healthy", "degraded", "offline"}
-        seen = []
-        for fname in self.allowlist["fixture_files"]:
-            data = self._load(fname)
-            stack = [data]
-            while stack:
-                item = stack.pop()
-                if isinstance(item, dict):
-                    stack.extend(item.values())
-                elif isinstance(item, list):
-                    stack.extend(item)
-                elif isinstance(item, str):
-                    seen.append(item)
-        # strings inside exempt/allowed sets; anything else name-like fails
-        offenders = [
-            s
-            for s in seen
-            if s not in allowed
-            and s not in exempt
-            and NAME_LIKE.fullmatch(s)
-            and not s.startswith("invented rationale")
-            and "synthetic" not in s
-        ]
-        if offenders:
-            raise FixtureError(f"names outside allowlist: {sorted(set(offenders))}")
+        problems = g2_offenders(self.dir)
+        if problems:
+            raise FixtureError("; ".join(problems))
 
     def node(self, name: str) -> dict | None:
         return next((n for n in self.nodes if n["name"] == name), None)

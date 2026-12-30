@@ -30,6 +30,13 @@ class Settings:
             raise ConfigError(
                 f"model_base_url must point at this machine, got host {host!r}"
             )
+        # Model names routing to a vendor's cloud (ollama *-cloud tags and
+        # friends) would move inference off this machine while every local
+        # check stays green. Refuse them at the same boundary.
+        if "cloud" in self.model_name.lower():
+            raise ConfigError(
+                f"model_name must name a local model, got {self.model_name!r}"
+            )
 
 
 def load_settings() -> Settings:

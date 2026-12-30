@@ -1,11 +1,11 @@
 """FastAPI app: chat endpoint, receipts viewer, health, single-page UI."""
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .agent import Agent
+from .agent import (Agent, FALLBACK_REASON_FORCED, FALLBACK_REASON_UNREACHABLE)
 from .config import load_settings
 from .fixtures import Store
 from .model import ModelClient
@@ -13,6 +13,10 @@ from .receipts import ReceiptLog
 from .tools import Tools
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+MAX_MESSAGES_PER_TURN = 50
+MAX_CONTENT_CHARS = 10_000
+ALLOWED_ROLES = {"user", "assistant"}
 
 
 def create_app(receipts_path: str | None = None,
@@ -22,8 +26,10 @@ def create_app(receipts_path: str | None = None,
     log = ReceiptLog(receipts_path or settings.receipts_path)
     model = None if (deterministic or settings.deterministic_only) \
         else ModelClient(settings)
+    fallback_reason = (FALLBACK_REASON_FORCED if settings.deterministic_only
+                       else FALLBACK_REASON_UNREACHABLE)
     agent = Agent(store, Tools(store, log, planted_tamper=store.planted_tamper),
-                  model=model)
+                  model=model, fallback_reason=fallback_reason)
 
     app = FastAPI(title="synthetic-assistant",
                   description="The shape of a governed assistant, with "
@@ -34,7 +40,23 @@ def create_app(receipts_path: str | None = None,
     app.state.settings = settings
 
     class ChatIn(BaseModel):
-        messages: list[dict] = Field(min_length=1)
+        messages: list[dict] = Field(min_length=1, max_length=MAX_MESSAGES_PER_TURN)
+
+    def _validated_messages(messages: list[dict]) -> list[dict]:
+        """Only user/assistant turns with string content reach the agent.
+        Client-supplied system/tool messages and malformed shapes are
+        rejected before they can touch the model transcript."""
+        out = []
+        for m in messages:
+            role, content = m.get("role"), m.get("content")
+            if role not in ALLOWED_ROLES or not isinstance(content, str):
+                raise HTTPException(
+                    status_code=422,
+                    detail="messages must be {role: user|assistant, "
+                           "content: string}")
+            out.append({"role": role,
+                        "content": content[:MAX_CONTENT_CHARS]})
+        return out
 
     @app.get("/health")
     def health():
@@ -48,7 +70,10 @@ def create_app(receipts_path: str | None = None,
     @app.post("/chat")
     def chat(body: ChatIn, request: Request):
         try:
-            result = request.app.state.agent.turn(body.messages)
+            result = request.app.state.agent.turn(
+                _validated_messages(body.messages))
+        except HTTPException:
+            raise
         except Exception as e:  # never leak internals to the UI
             return JSONResponse(status_code=500,
                                 content={"error": f"turn failed: {type(e).__name__}"})
