@@ -74,6 +74,16 @@ key file, cross-instance key agreement, and 0600 permissions. Codex
 confirmed the flock region spans tail-read through flush and that fixture
 verification reports exactly seq 2.
 
+Claude confirmed A (rewrite-with-rehash closed for keyless attackers, no
+tag confusion at GENESIS, no key leak into log/UI) and B (flock closes the
+fork; it ran 4 processes x 60 appends itself: 240 rows, valid chain), and
+found one remaining hole in `1543e2e`'s recovery: the empty-file O_TRUNC
+path could race a writer mid-flight. Final fix in `8b9d038`: single-write
+key publication under O_EXCL, readers validate the full 64-hex shape with
+retry, corrupt files are unlinked once and recreated loudly. Verified with
+a live 4-process probe: one key agreed, 240 rows, contiguous seqs, chain
+valid. Both scoped reviews' findings are now closed.
+
 ## Process receipt
 
 The four-way review caught what self-review could not: a nonexistent
