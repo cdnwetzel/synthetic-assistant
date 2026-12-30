@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -39,34 +40,49 @@ def tag_receipt(receipt: dict, prev_hash: str, key: str) -> str:
                     hashlib.sha256).hexdigest()
 
 
+KEY_SHAPE = re.compile(r"[0-9a-f]{64}")
+
+
 def resolve_chain_key(log_path: Path) -> str:
     """Key from the environment, else a generated key file beside the log.
 
     Creation is safe under concurrent first boot: O_EXCL makes exactly one
-    worker the writer, losers read back the winner's key, and an empty or
-    partial read retries rather than adopting a blank key. An empty file
-    (crash mid-create) is recovered by rewriting it."""
+    worker the writer and the whole key goes out in a single write() before
+    close, so a reader either sees no file or a complete key. Readers
+    validate the full 64-hex shape and retry on a partial read rather than
+    adopting a bad key. A corrupt or legacy-empty file (crash of an older
+    build) is unlinked once and recreated, which fails verification of
+    pre-existing rows loudly rather than pretending continuity."""
     env = os.environ.get(CHAIN_KEY_ENV)
     if env:
         return env
     key_path = log_path.with_suffix(log_path.suffix + ".key")
-    for _ in range(100):
+    unlinked_corrupt = False
+    for _ in range(200):
         if key_path.exists():
             key = key_path.read_text(encoding="utf-8").strip()
-            if key:
+            if KEY_SHAPE.fullmatch(key):
                 return key
-            fd = os.open(key_path, os.O_WRONLY | os.O_TRUNC)
+            if not unlinked_corrupt:
+                try:
+                    os.unlink(key_path)
+                except FileNotFoundError:
+                    pass
+                unlinked_corrupt = True
+                continue
+            time.sleep(0.05)
         else:
+            key = secrets.token_hex(32)
             try:
                 fd = os.open(key_path,
                              os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             except FileExistsError:
-                time.sleep(0.05)
-                continue
-        key = secrets.token_hex(32)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(key + "\n")
-        return key
+                continue  # another process won; validate+read theirs
+            try:
+                os.write(fd, (key + "\n").encode("ascii"))
+            finally:
+                os.close(fd)
+            return key
     raise RuntimeError(f"could not establish a chain key at {key_path}")
 
 

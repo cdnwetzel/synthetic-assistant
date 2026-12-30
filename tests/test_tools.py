@@ -244,6 +244,43 @@ def test_key_creation_recovers_from_empty_key_file(tmp_path):
     assert valid, problems
 
 
+def test_key_resolution_recovers_from_corrupt_content(tmp_path):
+    import re
+    from app.receipts import resolve_chain_key
+    log_path = tmp_path / "r.jsonl"
+    log_path.touch()
+    key_path = log_path.with_suffix(".jsonl.key")
+    key_path.write_text("not-a-real-key", encoding="utf-8")
+    k = resolve_chain_key(log_path)
+    assert re.fullmatch(r"[0-9a-f]{64}", k)
+    assert key_path.read_text().strip() == k
+
+
+def test_concurrent_key_resolution_agrees(tmp_path):
+    """Eight threads resolving at once must all get the same 64-hex key,
+    with no empty key adopted and no exception escaping."""
+    import re
+    import threading
+    from app.receipts import resolve_chain_key
+    log_path = tmp_path / "r.jsonl"
+    log_path.touch()
+    results, errors = [], []
+
+    def resolve():
+        try:
+            results.append(resolve_chain_key(log_path))
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    ts = [threading.Thread(target=resolve) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errors, errors
+    assert len(results) == 8
+    assert len(set(results)) == 1
+    assert re.fullmatch(r"[0-9a-f]{64}", results[0])
+
+
 def test_key_file_permissions(tmp_path):
     import stat
     from app.receipts import ReceiptLog
