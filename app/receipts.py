@@ -18,6 +18,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -39,19 +40,34 @@ def tag_receipt(receipt: dict, prev_hash: str, key: str) -> str:
 
 
 def resolve_chain_key(log_path: Path) -> str:
-    """Key from the environment, else a generated key file beside the log
-    (created on first use, owner-read-only)."""
+    """Key from the environment, else a generated key file beside the log.
+
+    Creation is safe under concurrent first boot: O_EXCL makes exactly one
+    worker the writer, losers read back the winner's key, and an empty or
+    partial read retries rather than adopting a blank key. An empty file
+    (crash mid-create) is recovered by rewriting it."""
     env = os.environ.get(CHAIN_KEY_ENV)
     if env:
         return env
     key_path = log_path.with_suffix(log_path.suffix + ".key")
-    if key_path.exists():
-        return key_path.read_text(encoding="utf-8").strip()
-    key = secrets.token_hex(32)
-    fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(key + "\n")
-    return key
+    for _ in range(100):
+        if key_path.exists():
+            key = key_path.read_text(encoding="utf-8").strip()
+            if key:
+                return key
+            fd = os.open(key_path, os.O_WRONLY | os.O_TRUNC)
+        else:
+            try:
+                fd = os.open(key_path,
+                             os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                time.sleep(0.05)
+                continue
+        key = secrets.token_hex(32)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(key + "\n")
+        return key
+    raise RuntimeError(f"could not establish a chain key at {key_path}")
 
 
 def verify_receipts(receipts: list[dict], key: str) -> tuple[bool, list[str]]:

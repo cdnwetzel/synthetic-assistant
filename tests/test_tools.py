@@ -223,3 +223,30 @@ def test_concurrent_writers_keep_chain_valid(tmp_path):
     assert len(receipts) == 40
     assert len({r["seq"] for r in receipts}) == 40
     assert [r["seq"] for r in receipts] == list(range(1, 41))
+
+
+def test_key_creation_recovers_from_empty_key_file(tmp_path):
+    """A crash mid-create can leave a 0-byte key file; resolution must
+    replace it, and both log instances must agree on the key."""
+    import re
+    from app.receipts import ReceiptLog, resolve_chain_key
+    log_path = tmp_path / "r.jsonl"
+    log_path.touch()
+    key_path = log_path.with_suffix(".jsonl.key")
+    key_path.write_text("", encoding="utf-8")
+    k1 = resolve_chain_key(log_path)
+    assert re.fullmatch(r"[0-9a-f]{64}", k1)
+    a = ReceiptLog(log_path)
+    b = ReceiptLog(log_path)
+    assert a.key == b.key == key_path.read_text().strip()
+    a.append("node_status", {"node": "atlas"}, "allowed", "x")
+    valid, problems = b.verify()
+    assert valid, problems
+
+
+def test_key_file_permissions(tmp_path):
+    import stat
+    from app.receipts import ReceiptLog
+    log = ReceiptLog(tmp_path / "r.jsonl")  # generates its key
+    mode = stat.S_IMODE((tmp_path / "r.jsonl.key").stat().st_mode)
+    assert mode == 0o600
