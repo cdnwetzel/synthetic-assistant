@@ -35,6 +35,16 @@
 ## Phases
 
 - **Phase 0 (done):** guardrails + fixtures + CI.
-- **Phase 1:** read tools + receipts + chat UI, model via local OpenAI-compatible endpoint.
-- **Phase 2:** the gate-block tool + receipts viewer.
-- **Phase 3:** eval suite — the four demo moments as scripted checks plus the labeling-paraphrase test.
+- **Phase 1 (done, 2026-12-30):** read tools (`node_status`, `role_lookup`,
+  `report_run`), the hash-chained receipt log, the chat UI, and model wiring
+  via a local OpenAI-compatible endpoint with a disclosed deterministic
+  fallback so the demo runs model-free. Build receipts: the param-sanitizer
+  originally let undeclared keys through into receipts, caught by a test
+  written against the spec's "validated scalars only" claim; and the first
+  tamper test assumed tail-truncation detection, which a pure hash chain
+  cannot provide (that needs a signed head, as devswarm-ledger-reference
+  documents). Both fixed by tightening the code and the claim respectively.
+- **Phase 2:** the gate-block tool + receipts viewer with planted-tamper
+  detection visitors can trigger.
+- **Phase 3:** eval suite — the four demo moments as scripted checks plus
+  the labeling-paraphrase test.

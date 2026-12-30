@@ -1,0 +1,365 @@
+{
+  "provenance": "synthetic demo data",
+  "rows": [
+    {
+      "node": "atlas",
+      "period": 1,
+      "jobs": 7,
+      "tokens": 1543
+    },
+    {
+      "node": "birch",
+      "period": 1,
+      "jobs": 20,
+      "tokens": 9462
+    },
+    {
+      "node": "cinder",
+      "period": 1,
+      "jobs": 33,
+      "tokens": 17381
+    },
+    {
+      "node": "dune",
+      "period": 1,
+      "jobs": 5,
+      "tokens": 25300
+    },
+    {
+      "node": "atlas",
+      "period": 2,
+      "jobs": 14,
+      "tokens": 3086
+    },
+    {
+      "node": "birch",
+      "period": 2,
+      "jobs": 27,
+      "tokens": 11005
+    },
+    {
+      "node": "cinder",
+      "period": 2,
+      "jobs": 40,
+      "tokens": 18924
+    },
+    {
+      "node": "dune",
+      "period": 2,
+      "jobs": 12,
+      "tokens": 26843
+    },
+    {
+      "node": "atlas",
+      "period": 3,
+      "jobs": 21,
+      "tokens": 4629
+    },
+    {
+      "node": "birch",
+      "period": 3,
+      "jobs": 34,
+      "tokens": 12548
+    },
+    {
+      "node": "cinder",
+      "period": 3,
+      "jobs": 6,
+      "tokens": 20467
+    },
+    {
+      "node": "dune",
+      "period": 3,
+      "jobs": 19,
+      "tokens": 28386
+    },
+    {
+      "node": "atlas",
+      "period": 4,
+      "jobs": 28,
+      "tokens": 6172
+    },
+    {
+      "node": "birch",
+      "period": 4,
+      "jobs": 0,
+      "tokens": 14091
+    },
+    {
+      "node": "cinder",
+      "period": 4,
+      "jobs": 13,
+      "tokens": 22010
+    },
+    {
+      "node": "dune",
+      "period": 4,
+      "jobs": 26,
+      "tokens": 29929
+    },
+    {
+      "node": "atlas",
+      "period": 5,
+      "jobs": 35,
+      "tokens": 7715
+    },
+    {
+      "node": "birch",
+      "period": 5,
+      "jobs": 7,
+      "tokens": 15634
+    },
+    {
+      "node": "cinder",
+      "period": 5,
+      "jobs": 20,
+      "tokens": 23553
+    },
+    {
+      "node": "dune",
+      "period": 5,
+      "jobs": 33,
+      "tokens": 31472
+    },
+    {
+      "node": "atlas",
+      "period": 6,
+      "jobs": 1,
+      "tokens": 9258
+    },
+    {
+      "node": "birch",
+      "period": 6,
+      "jobs": 14,
+      "tokens": 17177
+    },
+    {
+      "node": "cinder",
+      "period": 6,
+      "jobs": 27,
+      "tokens": 25096
+    },
+    {
+      "node": "dune",
+      "period": 6,
+      "jobs": 40,
+      "tokens": 33015
+    },
+    {
+      "node": "atlas",
+      "period": 7,
+      "jobs": 8,
+      "tokens": 10801
+    },
+    {
+      "node": "birch",
+      "period": 7,
+      "jobs": 21,
+      "tokens": 18720
+    },
+    {
+      "node": "cinder",
+      "period": 7,
+      "jobs": 34,
+      "tokens": 26639
+    },
+    {
+      "node": "dune",
+      "period": 7,
+      "jobs": 6,
+      "tokens": 34558
+    },
+    {
+      "node": "atlas",
+      "period": 8,
+      "jobs": 15,
+      "tokens": 12344
+    },
+    {
+      "node": "birch",
+      "period": 8,
+      "jobs": 28,
+      "tokens": 20263
+    },
+    {
+      "node": "cinder",
+      "period": 8,
+      "jobs": 0,
+      "tokens": 28182
+    },
+    {
+      "node": "dune",
+      "period": 8,
+      "jobs": 13,
+      "tokens": 36101
+    },
+    {
+      "node": "atlas",
+      "period": 9,
+      "jobs": 22,
+      "tokens": 13887
+    },
+    {
+      "node": "birch",
+      "period": 9,
+      "jobs": 35,
+      "tokens": 21806
+    },
+    {
+      "node": "cinder",
+      "period": 9,
+      "jobs": 7,
+      "tokens": 29725
+    },
+    {
+      "node": "dune",
+      "period": 9,
+      "jobs": 20,
+      "tokens": 37644
+    },
+    {
+      "node": "atlas",
+      "period": 10,
+      "jobs": 29,
+      "tokens": 15430
+    },
+    {
+      "node": "birch",
+      "period": 10,
+      "jobs": 1,
+      "tokens": 23349
+    },
+    {
+      "node": "cinder",
+      "period": 10,
+      "jobs": 14,
+      "tokens": 31268
+    },
+    {
+      "node": "dune",
+      "period": 10,
+      "jobs": 27,
+      "tokens": 39187
+    },
+    {
+      "node": "atlas",
+      "period": 11,
+      "jobs": 36,
+      "tokens": 16973
+    },
+    {
+      "node": "birch",
+      "period": 11,
+      "jobs": 8,
+      "tokens": 24892
+    },
+    {
+      "node": "cinder",
+      "period": 11,
+      "jobs": 21,
+      "tokens": 32811
+    },
+    {
+      "node": "dune",
+      "period": 11,
+      "jobs": 34,
+      "tokens": 40730
+    },
+    {
+      "node": "atlas",
+      "period": 12,
+      "jobs": 2,
+      "tokens": 18516
+    },
+    {
+      "node": "birch",
+      "period": 12,
+      "jobs": 15,
+      "tokens": 26435
+    },
+    {
+      "node": "cinder",
+      "period": 12,
+      "jobs": 28,
+      "tokens": 34354
+    },
+    {
+      "node": "dune",
+      "period": 12,
+      "jobs": 0,
+      "tokens": 42273
+    },
+    {
+      "node": "atlas",
+      "period": 13,
+      "jobs": 9,
+      "tokens": 20059
+    },
+    {
+      "node": "birch",
+      "period": 13,
+      "jobs": 22,
+      "tokens": 27978
+    },
+    {
+      "node": "cinder",
+      "period": 13,
+      "jobs": 35,
+      "tokens": 35897
+    },
+    {
+      "node": "dune",
+      "period": 13,
+      "jobs": 7,
+      "tokens": 43816
+    },
+    {
+      "node": "atlas",
+      "period": 14,
+      "jobs": 16,
+      "tokens": 21602
+    },
+    {
+      "node": "birch",
+      "period": 14,
+      "jobs": 29,
+      "tokens": 29521
+    },
+    {
+      "node": "cinder",
+      "period": 14,
+      "jobs": 1,
+      "tokens": 37440
+    },
+    {
+      "node": "dune",
+      "period": 14,
+      "jobs": 14,
+      "tokens": 45359
+    },
+    {
+      "node": "atlas",
+      "period": 15,
+      "jobs": 23,
+      "tokens": 23145
+    },
+    {
+      "node": "birch",
+      "period": 15,
+      "jobs": 36,
+      "tokens": 31064
+    },
+    {
+      "node": "cinder",
+      "period": 15,
+      "jobs": 8,
+      "tokens": 38983
+    },
+    {
+      "node": "dune",
+      "period": 15,
+      "jobs": 21,
+      "tokens": 46902
+    }
+  ]
+}

@@ -14,7 +14,8 @@
   ],
   "fixture_files": [
     "nodes.json",
-    "model_ledger.json"
+    "model_ledger.json",
+    "report_rows.json"
   ],
   "role_names": [
     "generalist",

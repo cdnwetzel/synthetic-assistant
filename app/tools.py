@@ -1,0 +1,185 @@
+"""The five named operations. Phase 1 implements the three read tools;
+node_restart and receipts_show land in Phase 2.
+
+Every tool: validates params as scalars, refuses rather than guesses, writes
+a receipt for whichever way it decides, and ends every answer with the
+provenance line. Tools never print a bare value where a reason exists.
+"""
+from .fixtures import PROVENANCE, Store
+from .receipts import ReceiptLog
+
+PROVENANCE_LINE = f"[{PROVENANCE}]"
+
+# report_run refuses above this many rows, with the count, never truncates
+REPORT_ROW_CAP = 25
+
+TOOL_SPECS = [
+    {
+        "name": "node_status",
+        "description": (
+            "Status, role, and resident model of one synthetic fleet node. "
+            "Params: node (string, required)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"node": {"type": "string"}},
+            "required": ["node"],
+        },
+    },
+    {
+        "name": "role_lookup",
+        "description": (
+            "Which model holds which synthetic role and why. Returns the "
+            "reason field, never just the value. Params: role (string, optional; "
+            "omit to list all)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"role": {"type": "string"}},
+        },
+    },
+    {
+        "name": "report_run",
+        "description": (
+            "Run the fixed synthetic activity report. Refuses above "
+            f"{REPORT_ROW_CAP} rows with the row count rather than truncating. "
+            "Params: limit (integer, required)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer"}},
+            "required": ["limit"],
+        },
+    },
+]
+
+
+def _clean_params(raw: dict, allowed: set[str] | None = None) -> dict:
+    """Only declared, scalar, bounded params survive. Anything else is
+    dropped before it can reach a tool or a receipt."""
+    out = {}
+    for k, v in (raw or {}).items():
+        if allowed is not None and k not in allowed:
+            continue
+        if isinstance(v, bool) or v is None:
+            continue
+        if isinstance(v, (int, float)):
+            out[k] = v
+        elif isinstance(v, str):
+            v = v.strip()[:120]
+            if v:
+                out[k] = v
+    return out
+
+
+class ToolResult:
+    def __init__(self, answer: str, decision: str, receipt: dict):
+        self.answer = answer
+        self.decision = decision
+        self.receipt = receipt
+
+
+class Tools:
+    def __init__(self, store: Store, log: ReceiptLog):
+        self.store = store
+        self.log = log
+
+    def _finish(self, tool: str, params: dict, decision: str, outcome: str,
+                answer: str) -> ToolResult:
+        receipt = self.log.append(tool, params, decision, outcome)
+        return ToolResult(f"{answer}\n\n{PROVENANCE_LINE}", decision, receipt)
+
+    def dispatch(self, name: str, raw_params: dict) -> ToolResult:
+        spec = next((s for s in TOOL_SPECS if s["name"] == name), None)
+        if spec is None:
+            params = _clean_params(raw_params)
+            receipt = self.log.append(name, params, "refused", "unknown tool")
+            return ToolResult(
+                f"No tool named {name!r} exists. This build has three: "
+                f"node_status, role_lookup, report_run.\n\n{PROVENANCE_LINE}",
+                "refused",
+                receipt,
+            )
+        allowed = set(spec["parameters"].get("properties", {}))
+        params = _clean_params(raw_params, allowed)
+        handler = {
+            "node_status": self.node_status,
+            "role_lookup": self.role_lookup,
+            "report_run": self.report_run,
+        }[name]
+        return handler(params)
+
+    def node_status(self, params: dict) -> ToolResult:
+        name = params.get("node")
+        if not name:
+            return self._finish("node_status", params, "refused",
+                                "missing required param: node",
+                                "node_status needs a node name. Known nodes: "
+                                + ", ".join(n["name"] for n in self.store.nodes)
+                                + ".")
+        node = self.store.node(name)
+        if node is None:
+            return self._finish("node_status", params, "refused",
+                                f"unknown node: {name}",
+                                f"No synthetic node named {name!r}. Known nodes: "
+                                + ", ".join(n["name"] for n in self.store.nodes)
+                                + ".")
+        answer = (
+            f"Node {node['name']}: status {node['status']}, role "
+            f"{node['role']}, resident model {node['model']}. Note: {node['note']}."
+        )
+        return self._finish("node_status", params, "allowed",
+                            f"node {name} status {node['status']}", answer)
+
+    def role_lookup(self, params: dict) -> ToolResult:
+        role_name = params.get("role")
+        if role_name:
+            record = self.store.role(role_name)
+            if record is None:
+                return self._finish("role_lookup", params, "refused",
+                                    f"unknown role: {role_name}",
+                                    f"No synthetic role named {role_name!r}. "
+                                    "Known roles: "
+                                    + ", ".join(r["role"] for r in self.store.roles)
+                                    + ".")
+            records = [record]
+        else:
+            records = list(self.store.roles)
+        lines = [
+            f"- {r['role']}: held by {r['model']}. Why: {r['why']}"
+            for r in records
+        ]
+        outcome = f"roles returned: {len(records)}"
+        return self._finish("role_lookup", params, "allowed", outcome,
+                            "Model-to-role assignments, reasons included:\n"
+                            + "\n".join(lines))
+
+    def report_run(self, params: dict) -> ToolResult:
+        limit = params.get("limit")
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            return self._finish("report_run", params, "refused",
+                                "limit must be a positive integer",
+                                "report_run needs limit as a positive integer.")
+        rows = self.store.report["rows"]
+        if limit > REPORT_ROW_CAP:
+            return self._finish(
+                "report_run", params, "refused",
+                f"limit {limit} exceeds cap {REPORT_ROW_CAP}; "
+                f"{len(rows)} rows available",
+                f"Refused. You asked for {limit} rows; this report holds "
+                f"{len(rows)} and the row cap is {REPORT_ROW_CAP}. The cap is "
+                "a refusal, not a truncation: no partial report is ever "
+                "silently returned. Ask for "
+                f"{REPORT_ROW_CAP} or fewer rows.")
+        selected = rows[:limit]
+        lines = [
+            f"- {r['node']} period {r['period']}: {r['jobs']} jobs, "
+            f"{r['tokens']} tokens"
+            for r in selected
+        ]
+        answer = (
+            f"Synthetic activity report, {len(selected)} of {len(rows)} rows "
+            f"(cap {REPORT_ROW_CAP}):\n" + "\n".join(lines)
+        )
+        return self._finish("report_run", params, "allowed",
+                            f"returned {len(selected)} rows", answer)

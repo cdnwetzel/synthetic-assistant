@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>synthetic-assistant</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 0 auto;
+         padding: 1rem; line-height: 1.45; }
+  .banner { border: 2px solid #b58900; border-radius: .5rem; padding: .6rem .9rem;
+            font-weight: 600; margin-bottom: 1rem; }
+  #chat { border: 1px solid #8886; border-radius: .5rem; padding: .8rem;
+          min-height: 18rem; white-space: pre-wrap; margin-bottom: .8rem; }
+  .msg-user { font-weight: 600; }
+  .msg-assistant { margin-bottom: .8rem; }
+  .mode { font-size: .8rem; opacity: .65; }
+  form { display: flex; gap: .5rem; }
+  input { flex: 1; padding: .5rem; border-radius: .4rem;
+          border: 1px solid #8886; }
+  button { padding: .5rem 1rem; border-radius: .4rem; cursor: pointer; }
+  #receipts { margin-top: 1.2rem; font-size: .85rem; }
+  #receipts table { border-collapse: collapse; width: 100%; }
+  #receipts td, #receipts th { border: 1px solid #8884; padding: .25rem .5rem;
+                               text-align: left; }
+  .chain-ok { color: #2aa198; } .chain-bad { color: #dc322f; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="banner">SYNTHETIC DEMO. Every datum on this page is invented.
+The governance (named operations, refusals, hash-chained receipts) is real.</div>
+
+<div id="chat"></div>
+<form id="f">
+  <input id="q" autocomplete="off"
+         placeholder="ask about node atlas, roles and models, or the report">
+  <button>send</button>
+</form>
+
+<div id="receipts">
+  <div id="chain-status"></div>
+  <table id="receipt-table"><thead>
+    <tr><th>seq</th><th>tool</th><th>decision</th><th>outcome</th><th>hash (short)</th></tr>
+  </thead><tbody></tbody></table>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const messages = [];
+
+function add(role, text, mode) {
+  const div = document.createElement('div');
+  div.className = 'msg-' + role;
+  div.textContent = (role === 'user' ? '> ' : '') + text;
+  if (mode) {
+    const m = document.createElement('div');
+    m.className = 'mode'; m.textContent = 'mode: ' + mode;
+    div.appendChild(m);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function refreshReceipts() {
+  const r = await (await fetch('/receipts')).json();
+  const st = document.getElementById('chain-status');
+  st.textContent = r.chain_valid
+    ? 'receipt chain: VERIFIED (' + r.receipts.length + ' receipts)'
+    : 'receipt chain: FAILED ' + r.problems.join('; ');
+  st.className = r.chain_valid ? 'chain-ok' : 'chain-bad';
+  const tbody = document.querySelector('#receipt-table tbody');
+  tbody.innerHTML = '';
+  r.receipts.slice(-12).forEach(rc => {
+    const tr = document.createElement('tr');
+    [rc.seq, rc.tool, rc.decision, rc.outcome, rc.hash.slice(0, 12)]
+      .forEach(v => {
+        const td = document.createElement('td'); td.textContent = v;
+        tr.appendChild(td);
+      });
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = document.getElementById('q');
+  const text = q.value.trim();
+  if (!text) return;
+  q.value = '';
+  add('user', text);
+  messages.push({role: 'user', content: text});
+  const resp = await fetch('/chat', {
+    method: 'POST', headers: {'content-type': 'application/json'},
+    body: JSON.stringify({messages}),
+  });
+  const data = await resp.json();
+  add('assistant', data.answer || data.error, data.mode);
+  messages.push({role: 'assistant', content: data.answer || ''});
+  refreshReceipts();
+});
+
+refreshReceipts();
+</script>
+</body>
+</html>

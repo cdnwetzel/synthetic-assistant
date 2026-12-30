@@ -6,11 +6,13 @@ is the shape of an approval ledger.
 
 A small, runnable chat assistant whose only tools are named operations against
 checked-in synthetic fixtures. Every answer carries provenance, every tool call
-emits a hash-chained receipt, and one tool is deliberately gate-blocked so the
-gates are visible working, not just claimed.
+emits a hash-chained receipt, and refusals are recorded with the same care as
+allowances.
 
-> **Status (2026-12-29):** personal/demo (tier 1). Phase 0 — guardrails and
-> fixtures only. The assistant itself lands in Phase 1; see `docs/DESIGN.md`.
+> **Status (2026-12-30):** personal/demo (tier 1). Phase 1 done: read tools,
+> receipt log, chat UI, local-only model wiring with a deterministic fallback
+> that needs no model. Phase 2 (the gate-block tool + receipts viewer with
+> planted tamper) is next; see `docs/DESIGN.md`.
 
 ## Why synthetic
 
@@ -23,14 +25,56 @@ real, and CI guardrails keep it that way:
   documentation ranges (`tests/test_guardrails.py`).
 - **G2:** every fixture name must come from the checked-in invented allowlist
   (`fixtures/allowlist.json`). Invented insides are structural, not a promise.
+- **Runtime:** the model endpoint must resolve to this machine; any other
+  host fails closed at startup (`app/config.py`).
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python -m uvicorn app.main:app --port 8000
+# open http://127.0.0.1:8000 — the UI says SYNTHETIC DEMO before anything else
+```
+
+Model: local OpenAI-compatible endpoint only (default ollama on
+`127.0.0.1:11434`). If no model answers, the app says so in the reply and
+routes through the same tools deterministically, so the demo and its
+receipts work on a bare checkout. Set `SYNTHETIC_ASSISTANT_NO_MODEL=1` to
+force that mode.
+
+Checks, in momentum-assistant shape:
+
+```bash
+python -m pytest tests/ -q   # guardrails + tools + app
+python scripts/smoke.py      # end-to-end demo moments, exits nonzero on failure
+```
+
+## The five tools (scope capped at five, forever)
+
+Phase 1 ships three; Phase 2 ships the other two. Adding a sixth requires
+amending `docs/DESIGN.md`.
+
+| Tool | Demonstrates | Status |
+| --- | --- | --- |
+| `node_status` | named-operations lookup, provenance attached | shipped |
+| `role_lookup` | records carry reasons, never bare values | shipped |
+| `report_run` | row-cap refusal with the count, never truncation | shipped |
+| `node_restart` | always gate-blocked; the showcase moment | Phase 2 |
+| `receipts_show` | in-page chain verification, planted tamper | Phase 2 |
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `fixtures/` | Synthetic nodes, model ledger, and the name allowlist |
-| `tests/` | Guardrail tests (run by CI on every push) |
-| `docs/DESIGN.md` | Invariants, the five tools, the four demo moments, phases |
+| `app/tools.py` | The named operations: validate, refuse or allow, receipt either way |
+| `app/receipts.py` | Append-only hash-chained receipt log (pxx/outcome.py lineage) |
+| `app/agent.py` | One turn: model tool-loop, or deterministic fallback; mode disclosed |
+| `app/config.py` | Local-only model endpoint, fails closed otherwise |
+| `app/main.py` + `app/static/` | FastAPI app, chat UI, `/receipts` viewer, `/health` |
+| `fixtures/` | Synthetic nodes, model ledger, report rows, name allowlist |
+| `tests/` | Guardrails (G1/G2) plus tool and app behavior |
+| `scripts/smoke.py` | Regression script: the demo moments as checks |
+| `docs/DESIGN.md` | Invariants, tools, demo moments, phases |
 
 ## License
 
