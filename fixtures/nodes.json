@@ -1,0 +1,9 @@
+{
+  "provenance": "synthetic demo data",
+  "nodes": [
+    {"name": "atlas", "role": "primary inference", "model": "meridian-13b", "status": "healthy", "note": "invented node"},
+    {"name": "birch", "role": "embeddings and retrieval", "model": "northlight-3b", "status": "healthy", "note": "invented node"},
+    {"name": "cinder", "role": "verification", "model": "halcyon-7b", "status": "degraded", "note": "invented node; synthetic degradation for demo purposes"},
+    {"name": "dune", "role": "archive", "model": "pelican-70b", "status": "offline", "note": "invented node"}
+  ]
+}

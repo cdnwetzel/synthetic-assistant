@@ -1,0 +1,8 @@
+{
+  "provenance": "synthetic demo data",
+  "roles": [
+    {"role": "generalist", "model": "meridian-13b", "why": "best grounded-answer score on the synthetic eval set (invented rationale)"},
+    {"role": "scribe", "model": "northlight-3b", "why": "fastest summarization on the synthetic battery; small enough to stay resident (invented rationale)"},
+    {"role": "verifier", "model": "halcyon-7b", "why": "highest refusal precision on adversarial synthetic cases (invented rationale)"}
+  ]
+}
