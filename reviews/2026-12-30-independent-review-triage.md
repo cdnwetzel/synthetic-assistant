@@ -61,6 +61,19 @@ custody-boundaries, stated in DESIGN.md invariant 3, not silent gaps.)
 - deterministic-fallback labeling and disclosure (all four)
 - fail-closed startup on non-local `model_base_url` (all four)
 
+## Scoped verification of the keyed-chain fix
+
+The keyed-chain + flock diff (`7574b9b..ec7fd1f`) went back through two
+scoped one-shot reviews (Claude, Codex) limited to "does the fix close the
+two findings without new critical/major defects". Codex reproduced a new
+major with mocked I/O: key creation was unsynchronized, so concurrent
+first boot could raise an uncaught FileExistsError or adopt an empty key
+read mid-write. Fixed in `1543e2e` (O_EXCL single-writer + retry +
+empty-read refusal + crash recovery), with regression tests for the empty
+key file, cross-instance key agreement, and 0600 permissions. Codex
+confirmed the flock region spans tail-read through flush and that fixture
+verification reports exactly seq 2.
+
 ## Process receipt
 
 The four-way review caught what self-review could not: a nonexistent
